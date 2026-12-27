@@ -6,15 +6,35 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
       - run: npm ci
-      - run: npm run lint
       - run: npm run build
+      - run: npm test
+
+  lint:
+    # Separate the legacy ESLint tooling from the locked build/test graph.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+      - run: npm ci
+      - name: Install repository lint tooling without changing the lockfile
+        run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund eslint@8.57.1 eslint-config-next@14.2.35
+      - name: Apply the checked-in ESLint configuration
+        run: npm run lint
