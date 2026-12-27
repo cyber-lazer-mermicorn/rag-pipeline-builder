@@ -34,7 +34,5 @@ jobs:
           node-version: 22
           cache: 'npm'
       - run: npm ci
-      - name: Install repository lint tooling without changing the lockfile
-        run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund eslint@8.57.1 eslint-config-next@14.2.35
       - name: Apply the checked-in ESLint configuration
         run: npm run lint

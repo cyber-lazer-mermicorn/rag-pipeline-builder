@@ -6,7 +6,7 @@
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck",
     "test": "vitest run",
-    "lint": "eslint --ext .ts,.tsx lib __tests__"
+    "lint": "bash scripts/lint.sh"
   },
   "dependencies": {
     "@langchain/community": "^0.0.20",
