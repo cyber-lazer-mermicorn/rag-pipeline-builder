@@ -5,7 +5,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck",
-    "test": "vitest run"
+    "test": "vitest run",
+    "lint": "bash scripts/lint.sh"
   },
   "dependencies": {
     "@langchain/community": "^0.0.20",

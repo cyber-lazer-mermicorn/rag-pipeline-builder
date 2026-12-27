@@ -29,65 +29,52 @@ function getSupabaseClient() {
 }
 
 // Chunking strategies
-export function chunkText(text: string, strategy: 'fixed' | 'recursive' | 'semantic' = 'fixed', chunkSize = 500) {
-  try {
-    switch (strategy) {
-      case 'fixed': return fixedChunking(text, chunkSize);
-      case 'recursive': return recursiveChunking(text, chunkSize);
-      case 'semantic': return semanticChunking(text, chunkSize);
-      default: return fixedChunking(text, chunkSize);
-    }
-  } catch (error: any) {
-    throw new Error(`Chunking error: ${error?.message || 'Unknown error'}`);
+type ChunkStrategy = 'fixed' | 'recursive' | 'semantic';
+
+export function chunkText(text: string, strategy: ChunkStrategy = 'fixed', chunkSize = 500): string[] {
+  // Reject invalid sizes before entering a splitting loop.
+  if (!Number.isSafeInteger(chunkSize) || chunkSize <= 0) {
+    throw new RangeError('chunkSize must be a positive safe integer');
+  }
+  if (!text) return [];
+
+  switch (strategy) {
+    case 'recursive':
+      return splitBounded(text, chunkSize, [/\n\n/g, /\n/g, /[.!?]\s+/g, /\s+/g]);
+    case 'semantic':
+      return splitBounded(text, chunkSize, [/[.!?]\s+/g, /\s+/g]);
+    case 'fixed':
+    default:
+      return splitBounded(text, chunkSize, []);
   }
 }
 
-function fixedChunking(text: string, size: number): string[] {
+/**
+ * Split without dropping delimiters or exceeding the configured chunk size.
+ * Prefer the strongest available boundary in the current window. Fall back
+ * to a hard split for unbroken tokens or sentences larger than the window.
+ */
+function splitBounded(text: string, size: number, boundaries: RegExp[]): string[] {
   const chunks: string[] = [];
-  for (let i = 0; i < text.length; i += size) {
-    chunks.push(text.slice(i, i + size));
-  }
-  return chunks;
-}
-
-function recursiveChunking(text: string, size: number): string[] {
-  const separators = ['\n\n', '\n', '. ', ' '];
-  return recursiveSplit(text, size, separators);
-}
-
-function recursiveSplit(text: string, size: number, separators: string[]): string[] {
-  if (text.length <= size) return [text];
-  const sep = separators[0] || ' ';
-  const parts = text.split(sep);
-  const chunks: string[] = [];
-  let current = '';
-
-  for (const part of parts) {
-    if ((current + sep + part).length > size && current) {
-      chunks.push(current);
-      current = part;
-    } else {
-      current = current ? current + sep + part : part;
+  let offset = 0;
+  while (offset < text.length) {
+    const window = text.slice(offset, offset + size);
+    let end = window.length;
+    if (offset + end < text.length) {
+      for (const boundary of boundaries) {
+        let last = 0;
+        for (const match of window.matchAll(boundary)) {
+          last = match.index + match[0].length;
+        }
+        if (last > 0) {
+          end = last;
+          break;
+        }
+      }
     }
+    chunks.push(window.slice(0, end));
+    offset += end;
   }
-  if (current) chunks.push(current);
-  return chunks;
-}
-
-function semanticChunking(text: string, size: number): string[] {
-  const sentences = text.split(/(?<=[.!?])\s+/);
-  const chunks: string[] = [];
-  let current = '';
-
-  for (const sentence of sentences) {
-    if ((current + ' ' + sentence).length > size && current) {
-      chunks.push(current);
-      current = sentence;
-    } else {
-      current = current ? current + ' ' + sentence : sentence;
-    }
-  }
-  if (current) chunks.push(current);
   return chunks;
 }
 
